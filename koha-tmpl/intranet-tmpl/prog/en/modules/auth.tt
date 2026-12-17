@@ -292,6 +292,9 @@
 
 [% MACRO jsinclude BLOCK %]
     [% Asset.js("js/show-password-toggle.js") | $raw %]
+    [% IF TwoFA_setup %]
+        [% Asset.js("js/two-factor-registration.js") | $raw %]
+    [% END %]
     <script nonce="[% Koha.CSPNonce | $raw %]" data-tt-allowed="true">
         const notice_email_address_missing = [% !notice_email_address ? 1 : 0 | html %];
     </script>
@@ -322,79 +325,6 @@
                         let error = data.responseJSON && data.responseJSON.error == "email_not_sent" ? _("Email not sent, please contact the Koha administrator") : _("Something wrong happened, please contact the Koha administrator");
                         $("#email_error").show().html(error);
                     },
-                });
-            });
-
-            let registration_mode = "app";
-
-            $("#use-email-2FA").on("click", function (e) {
-                e.preventDefault();
-                $("#errors").hide();
-                $.ajax({
-                    data: {},
-                    type: "POST",
-                    url: "/api/v1/auth/two-factor/registration/email",
-                    success: function () {
-                        registration_mode = "email";
-                        $(".authenticator-only").hide();
-                        $("#use-email-2FA").hide();
-                        $("#email-registration-info").show();
-                        $("#register-2FA").val(_("Enable two-factor authentication"));
-                        $("#pin_code").trigger("focus");
-                    },
-                    error: function (data) {
-                        const error = data.responseJSON && data.responseJSON.error;
-                        const message = error == "no_email" ? _("You do not have an email address defined.") : _("The code could not be sent by email, please contact the Koha administrator.");
-                        $("#errors").html(message).show();
-                    },
-                });
-            });
-
-            if ($("#registration-form").length) {
-                $.ajax({
-                    data: {},
-                    type: "POST",
-                    url: "/api/v1/auth/two-factor/registration",
-                    success: function (data) {
-                        $("#qr_code").attr("src", data.qr_code);
-                        $("#secret32").val(data.secret32);
-                        $("#issuer").html(data.issuer);
-                        $("#key_id").html(data.key_id);
-                        $("#key_secret").html(data.secret32);
-                        $("#registration-form").show();
-                    },
-                    error: function (data) {
-                        alert(data);
-                    },
-                });
-            }
-
-            $("#register-2FA").on("click", function (e) {
-                e.preventDefault();
-                const data = {
-                    pin_code: $("#pin_code").val(),
-                };
-                if (registration_mode == "app") data.secret32 = $("#secret32").val();
-                if (!data.pin_code) return;
-
-                $.ajax({
-                    data: data,
-                    type: "POST",
-                    url: registration_mode == "email" ? "/api/v1/auth/two-factor/registration/email/verification" : "/api/v1/auth/two-factor/registration/verification",
-                    success: function (data) {
-                        return;
-                    },
-                    error: function (data) {
-                        const error = data.responseJSON.error;
-                        if (error == "Invalid pin") {
-                            $("#errors").html(_("Invalid PIN code")).show();
-                        } else {
-                            alert(error);
-                        }
-                    },
-                }).then(function () {
-                    alert(_("Two-factor authentication correctly configured. You will be redirected to the login screen."));
-                    window.location = "/cgi-bin/koha/mainpage.pl";
                 });
             });
         });
